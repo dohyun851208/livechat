@@ -26,7 +26,6 @@ import { createRedisChatKeys, type RedisChatKeys } from './redis-chat-keys.js';
 import {
   cleanupExpiredRedisMessages,
   getRedisMessages,
-  trimRedisHistory,
 } from './redis-chat-messages.js';
 import {
   cleanupExpiredRedisSessions,
@@ -147,10 +146,7 @@ export class RedisChatStore implements ChatStoreApi {
       score: message.createdAt,
       member: encodeRedisJson(message),
     });
-    await Promise.all([
-      this.trimHistory(),
-      saveRedisSession(this.redis, this.keys, { ...session, lastSeen: this.now() }),
-    ]);
+    await saveRedisSession(this.redis, this.keys, { ...session, lastSeen: this.now() });
     await this.bumpVersion();
     return { ok: true };
   }
@@ -178,7 +174,6 @@ export class RedisChatStore implements ChatStoreApi {
       score: message.createdAt,
       member: encodeRedisJson(message),
     });
-    await this.trimHistory();
     await this.bumpVersion();
     return { ok: true };
   }
@@ -286,10 +281,6 @@ export class RedisChatStore implements ChatStoreApi {
 
   private async cleanupExpiredMessages(): Promise<void> {
     await cleanupExpiredRedisMessages(this.redis, this.keys.messages, this.now());
-  }
-
-  private async trimHistory(): Promise<void> {
-    await trimRedisHistory(this.redis, this.keys.messages);
   }
 
   private async bumpVersion(): Promise<void> {

@@ -90,6 +90,36 @@ describe('RedisChatStore', () => {
     ]);
   });
 
+  it('shares busy chat history and its pinned notice after an hour', async () => {
+    let currentTime = 1_000;
+    const redis = new FakeRedisClient(() => currentTime);
+    const store = new RedisChatStore(redis, '8624', () => currentTime);
+    const participant = await store.join('student');
+    const admin = await store.adminLogin('8624');
+    if (!participant.ok || !admin.ok) throw new Error('Test setup failed');
+
+    expect(await store.sendAdminMessage(admin.adminToken, 'Pinned announcement')).toEqual({ ok: true });
+    const notice = (await store.snapshot()).messages[0];
+    expect(await store.pinNotice(admin.adminToken, notice.id)).toEqual({ ok: true });
+    for (let index = 0; index < 2_001; index += 1) {
+      const result = index % 2 === 0
+        ? await store.sendMessage({ sessionId: participant.sessionId, content: `Message ${index}` })
+        : await store.sendAdminMessage(admin.adminToken, `Message ${index}`);
+      expect(result).toEqual({ ok: true });
+    }
+
+    currentTime += 60 * 60 * 1000;
+    const secondStore = new RedisChatStore(redis, '8624', () => currentTime);
+    const snapshot = await secondStore.snapshot();
+    expect(snapshot.messages).toHaveLength(2_002);
+    expect(snapshot.messages).toContainEqual(notice);
+    expect(snapshot.pinnedNotice).toEqual(notice);
+
+    currentTime += 30 * 60 * 1000 + 1;
+    expect((await secondStore.snapshot()).messages).toEqual([]);
+    expect((await secondStore.snapshot()).pinnedNotice).toBeNull();
+  });
+
   it('removes chat history after ninety minutes', async () => {
     let currentTime = 1_000;
     const store = new RedisChatStore(new FakeRedisClient(() => currentTime), '8624', () => currentTime);

@@ -21,7 +21,7 @@ This project uses Vercel static hosting for the Vite client and `api/chat.ts` fo
 - Node.js version: 22.x
 - Shared storage: set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or the Vercel Marketplace `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair
 - Admin password: defaults to `8624`; `ADMIN_PASSWORD` overrides the default when set
-- Chat message retention: 90 minutes from each message timestamp
+- Chat message retention: 90 minutes from each message timestamp, even when more than 2,000 messages are sent. Only expired messages or an administrator's explicit chat clear remove history.
 
 Without Upstash Redis, Vercel serverless instances use temporary in-memory chat state.
 For a classroom shared across devices, configure working Redis credentials. If configured Redis is unavailable, the existing temporary in-memory fallback is retained and a server warning is logged. That fallback is scoped to each serverless instance and cannot guarantee shared messages or session persistence. Correct the Redis settings and redeploy before relying on it for a class.

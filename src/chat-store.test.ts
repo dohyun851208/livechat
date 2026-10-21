@@ -150,6 +150,32 @@ describe('ChatStore', () => {
     expect(store.snapshot().messages).toEqual([]);
   });
 
+  it('keeps busy chat history and its pinned notice for at least an hour', () => {
+    let currentTime = 1_000;
+    const store = new ChatStore('8624', () => currentTime);
+    const participant = store.join('student');
+    const admin = store.adminLogin('8624');
+    if (!participant.ok || !admin.ok) throw new Error('Test setup failed');
+
+    expect(store.sendAdminMessage(admin.adminToken, 'Pinned announcement')).toEqual({ ok: true });
+    const notice = store.snapshot().messages[0];
+    expect(store.pinNotice(admin.adminToken, notice.id)).toEqual({ ok: true });
+    for (let index = 0; index < 2_001; index += 1) {
+      expect(store.sendMessage({ sessionId: participant.sessionId, content: `Message ${index}` }))
+        .toEqual({ ok: true });
+    }
+
+    currentTime += 60 * 60 * 1000;
+    const snapshot = store.snapshot();
+    expect(snapshot.messages).toHaveLength(2_002);
+    expect(snapshot.messages[0]).toEqual(notice);
+    expect(snapshot.pinnedNotice).toEqual(notice);
+
+    currentTime += 30 * 60 * 1000 + 1;
+    expect(store.snapshot().messages).toEqual([]);
+    expect(store.snapshot().pinnedNotice).toBeNull();
+  });
+
   it('allows forty active participants and rejects the forty first', () => {
     const store = new ChatStore();
 

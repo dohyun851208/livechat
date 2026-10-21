@@ -5,7 +5,6 @@ import {
   ADMIN_NICKNAME,
   ADMIN_TTL_MS,
   MAX_ACTIVE_PARTICIPANTS,
-  MAX_HISTORY,
   MESSAGE_RETENTION_MS,
   SESSION_TTL_MS,
   type AdminLoginResult,
@@ -278,7 +277,7 @@ export class ChatStore {
         color: input.color,
         createdAt: this.now(),
       },
-    ].slice(Math.max(0, this.messages.length + 1 - MAX_HISTORY));
+    ];
   }
 
   private touchAdmin(adminToken: string): CommandResult {

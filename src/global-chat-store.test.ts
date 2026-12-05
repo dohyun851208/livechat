@@ -17,23 +17,22 @@ afterEach(() => {
 });
 
 describe('Redis connection failure during entry', () => {
-  it('reports the failure instead of switching to a temporary empty room', async () => {
+  it('enters using temporary storage without retrying a failed connection', async () => {
     const fetch = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
     vi.stubGlobal('fetch', fetch);
     const store = getGlobalChatStore();
-    await expect(store.join('student')).rejects.toThrow();
+    const joined = await store.join('student');
+    expect(joined).toMatchObject({ ok: true });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
-    // The next request tries the shared Redis room again.
-    await expect(store.join('second')).rejects.toThrow();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await store.join('second')).toMatchObject({ ok: true });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('accepts the requested default admin password in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('ADMIN_PASSWORD', '');
-    vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
-    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     const store = getGlobalChatStore();
     expect(await store.adminLogin('8624')).toMatchObject({ ok: true });
     expect(await store.adminLogin('incorrect')).toMatchObject({ ok: false });

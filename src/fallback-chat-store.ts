@@ -2,21 +2,18 @@ import type { AdminLoginResult, JoinResult, SendMessageInput } from './chat-stor
 import type { ChatStoreApi } from './chat-store-api.js';
 import type { ChatSnapshot, CommandResult } from './types.js';
 
-// Shields the shared Redis store from brief outages. A failed read is tried
-// once more; a write is never retried because the first try may have landed.
-// It never switches to a per-process in-memory room: on serverless hosts each
-// instance would serve a different, mostly empty room, and polling clients
-// would see the conversation appear and vanish. The API answers 503 instead,
-// and clients keep the last conversation they received.
+// Compatibility for installations whose configured Redis is unavailable.
+// The fallback is temporary state scoped to this server process.
 export class FallbackChatStore implements ChatStoreApi {
-  constructor(private readonly primaryStore: ChatStoreApi) {}
+  private fallbackStore: ChatStoreApi | null = null;
 
-  async snapshot(): Promise<ChatSnapshot> {
-    try {
-      return await this.primaryStore.snapshot();
-    } catch {
-      return this.run((store) => store.snapshot());
-    }
+  constructor(
+    private readonly primaryStore: ChatStoreApi,
+    private readonly createFallbackStore: () => ChatStoreApi,
+  ) {}
+
+  snapshot(): Promise<ChatSnapshot> {
+    return this.run((store) => store.snapshot());
   }
   join(nickname: string): Promise<JoinResult> {
     return this.run((store) => store.join(nickname));
@@ -53,11 +50,16 @@ export class FallbackChatStore implements ChatStoreApi {
   }
 
   private async run<T>(operation: (store: ChatStoreApi) => T | Promise<T>): Promise<T> {
+    if (this.fallbackStore) return operation(this.fallbackStore);
     try {
       return await operation(this.primaryStore);
     } catch (error) {
-      console.warn('Redis unavailable; answering with an error instead of a temporary empty room.', error);
-      throw error;
+      // Concurrent failures must use one store; replacing it loses other users.
+      if (!this.fallbackStore) {
+        console.warn('Redis unavailable; using temporary in-memory chat. Configure Redis for shared production state.', error);
+        this.fallbackStore = this.createFallbackStore();
+      }
+      return operation(this.fallbackStore);
     }
   }
 }

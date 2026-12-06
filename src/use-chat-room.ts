@@ -111,12 +111,20 @@ export function useChatRoom(pollingMode: ChatPollingMode): ChatRoom {
       return undefined;
     }
 
-    void refresh();
-    const intervalId = window.setInterval(() => {
-      void refresh();
-    }, CHAT_POLL_INTERVAL_MS);
+    // Skip polls while the tab is hidden so idle phones and background tabs
+    // do not use up the free Redis command quota. Catch up on return.
+    const refreshIfVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        void refresh();
+      }
+    };
+
+    refreshIfVisible();
+    const intervalId = window.setInterval(refreshIfVisible, CHAT_POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
     return () => {
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
     };
   }, [pollingEnabled, refresh]);
 

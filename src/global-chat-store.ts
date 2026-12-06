@@ -25,16 +25,15 @@ function createChatStore(): ChatStoreApi {
             url: redisEnvironment.url,
             token: redisEnvironment.token,
             // The SDK's exponential retries delay entry by over four seconds
-            // when Redis is unreachable. The storage fallback handles failure.
+            // when Redis is unreachable. FallbackChatStore retries reads once.
             retry: { retries: 0 },
-            signal: () => AbortSignal.timeout(2000),
+            signal: () => AbortSignal.timeout(3000),
           }),
         ),
         adminPassword,
         () => Date.now(),
         redisEnvironment.prefix,
       ),
-      () => new ChatStore(adminPassword),
     );
   }
   return new ChatStore(adminPassword);

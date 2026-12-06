@@ -1,4 +1,4 @@
-export const CHAT_POLL_INTERVAL_MS = 1_000;
+export const CHAT_POLL_INTERVAL_MS = 2_000;
 
 export type ChatPollingMode = 'idle' | 'chat' | 'admin';
 
